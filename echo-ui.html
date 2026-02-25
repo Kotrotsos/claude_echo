@@ -1,0 +1,1165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Echo — UI Reconstruction</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    background: #292521;
+    color: #3D3929;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* Reconstruction banner */
+  .recon-banner {
+    height: 32px;
+    background: #DA7756;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #fff;
+    letter-spacing: 0.8px;
+    text-transform: uppercase;
+  }
+
+  /* macOS title bar */
+  .titlebar {
+    height: 52px;
+    background: #1F1B18;
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  .traffic-lights {
+    display: flex;
+    gap: 8px;
+    margin-right: 20px;
+  }
+  .traffic-lights span {
+    width: 12px; height: 12px; border-radius: 50%;
+  }
+  .tl-close { background: #ff5f57; }
+  .tl-min { background: #febc2e; }
+  .tl-max { background: #28c840; }
+  .titlebar-center {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .titlebar-logo {
+    width: 18px;
+    height: 18px;
+  }
+  .titlebar-text {
+    font-size: 13px;
+    font-weight: 600;
+    color: #B8AFA6;
+    letter-spacing: 0.3px;
+  }
+  .titlebar-echo {
+    font-size: 11px;
+    color: #DA7756;
+    font-weight: 600;
+    padding: 2px 8px;
+    border: 1px solid rgba(218,119,86,0.3);
+    border-radius: 4px;
+    letter-spacing: 0.5px;
+  }
+
+  /* Layout */
+  .app {
+    display: flex;
+    height: calc(100vh - 84px);
+  }
+
+  /* Sidebar */
+  .sidebar {
+    width: 230px;
+    background: #1F1B18;
+    border-right: 1px solid rgba(255,255,255,0.06);
+    display: flex;
+    flex-direction: column;
+    padding: 12px 0;
+  }
+  .sidebar-section {
+    padding: 0 12px;
+    margin-bottom: 6px;
+  }
+  .sidebar-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    color: #6B6157;
+    margin-bottom: 6px;
+    padding: 8px 12px 4px;
+    font-weight: 500;
+  }
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 13px;
+    color: #A89F95;
+    transition: all 0.15s;
+    margin-bottom: 1px;
+  }
+  .nav-item:hover { background: rgba(255,255,255,0.05); color: #D4CBC2; }
+  .nav-item.active { background: rgba(218,119,86,0.12); color: #DA7756; }
+  .nav-icon { width: 20px; height: 20px; flex-shrink: 0; }
+  .nav-badge {
+    margin-left: auto;
+    background: #DA7756;
+    color: #fff;
+    font-size: 10px;
+    padding: 1px 7px;
+    border-radius: 8px;
+    font-weight: 600;
+  }
+
+  .sidebar-bottom {
+    margin-top: auto;
+    padding: 12px 16px;
+    border-top: 1px solid rgba(255,255,255,0.06);
+  }
+  .capture-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: #6B6157;
+  }
+  .status-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #5BAA6A;
+    box-shadow: 0 0 6px rgba(91,170,106,0.4);
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+  }
+
+  /* Main content */
+  .main {
+    flex: 1;
+    background: #FAF7F4;
+    overflow-y: auto;
+    padding: 36px 40px;
+  }
+
+  .page { display: none; }
+  .page.active { display: block; }
+
+  .page-header { margin-bottom: 28px; }
+  .page-title {
+    font-size: 22px;
+    font-weight: 700;
+    color: #2D2A24;
+    margin-bottom: 4px;
+  }
+  .page-subtitle {
+    font-size: 13px;
+    color: #8C8577;
+  }
+
+  /* Activity page */
+  .date-selector {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 24px;
+  }
+  .date-pill {
+    padding: 6px 14px;
+    border-radius: 16px;
+    font-size: 12px;
+    background: #fff;
+    color: #8C8577;
+    cursor: pointer;
+    border: 1px solid #E8E2DC;
+    transition: all 0.15s;
+  }
+  .date-pill:hover { border-color: #D4CBC2; }
+  .date-pill.active { background: #DA7756; color: #fff; border-color: #DA7756; }
+
+  .timeline { display: flex; flex-direction: column; gap: 12px; }
+  .timeline-item {
+    display: flex;
+    gap: 16px;
+    padding: 16px 18px;
+    background: #fff;
+    border-radius: 12px;
+    border: 1px solid #EDE8E3;
+    transition: border-color 0.15s;
+  }
+  .timeline-item:hover { border-color: #D4CBC2; }
+  .timeline-time {
+    font-size: 12px;
+    color: #8C8577;
+    min-width: 48px;
+    padding-top: 2px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 500;
+  }
+  .timeline-capture {
+    width: 130px;
+    height: 82px;
+    background: #F0ECE7;
+    border-radius: 8px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    color: #B8AFA6;
+    border: 1px solid #E8E2DC;
+  }
+  .timeline-content { flex: 1; }
+  .timeline-app {
+    font-size: 13px;
+    font-weight: 600;
+    color: #2D2A24;
+    margin-bottom: 4px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .timeline-detail {
+    font-size: 12px;
+    color: #8C8577;
+    line-height: 1.5;
+  }
+  .app-tag {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 600;
+  }
+  .tag-code { background: #EEF2FF; color: #5B6CBF; }
+  .tag-browser { background: #F3EEFF; color: #8B6FC0; }
+  .tag-slack { background: #EEFBF0; color: #4A9D5B; }
+  .tag-email { background: #FFF7ED; color: #C48232; }
+  .tag-terminal { background: #F0ECE7; color: #6B6157; }
+
+  /* Knowledge page */
+  .knowledge-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  .knowledge-card {
+    padding: 20px;
+    background: #fff;
+    border-radius: 12px;
+    border: 1px solid #EDE8E3;
+  }
+  .knowledge-category {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: #DA7756;
+    margin-bottom: 12px;
+    font-weight: 600;
+  }
+  .knowledge-entry {
+    font-size: 13px;
+    color: #4A4639;
+    line-height: 1.6;
+    margin-bottom: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #F0ECE7;
+  }
+  .knowledge-entry:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+  .knowledge-meta { font-size: 10px; color: #B8AFA6; margin-top: 4px; }
+  .delete-btn {
+    float: right;
+    font-size: 10px;
+    color: #B8AFA6;
+    cursor: pointer;
+    padding: 2px 8px;
+    border-radius: 4px;
+    transition: all 0.15s;
+  }
+  .delete-btn:hover { color: #DA7756; background: rgba(218,119,86,0.08); }
+
+  /* Goals page */
+  .goals-list { display: flex; flex-direction: column; gap: 12px; }
+  .goal-card {
+    padding: 20px;
+    background: #fff;
+    border-radius: 12px;
+    border: 1px solid #EDE8E3;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .goal-progress {
+    width: 50px; height: 50px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .goal-info { flex: 1; }
+  .goal-title { font-size: 14px; font-weight: 600; color: #2D2A24; margin-bottom: 4px; }
+  .goal-detail { font-size: 12px; color: #8C8577; }
+  .goal-bar {
+    height: 4px;
+    background: #F0ECE7;
+    border-radius: 2px;
+    margin-top: 10px;
+    overflow: hidden;
+  }
+  .goal-bar-fill { height: 100%; border-radius: 2px; }
+  .goal-actions { display: flex; gap: 6px; }
+  .btn {
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 11px;
+    background: #F0ECE7;
+    color: #6B6157;
+    cursor: pointer;
+    border: none;
+    font-weight: 500;
+    transition: all 0.15s;
+  }
+  .btn:hover { background: #E8E2DC; }
+  .btn-primary {
+    background: #DA7756;
+    color: #fff;
+  }
+  .btn-primary:hover { background: #C66A4C; }
+  .add-goal-btn {
+    padding: 14px 20px;
+    border-radius: 12px;
+    font-size: 13px;
+    background: #fff;
+    color: #DA7756;
+    cursor: pointer;
+    border: 1px dashed #DA7756;
+    text-align: center;
+    font-weight: 500;
+    transition: all 0.15s;
+  }
+  .add-goal-btn:hover { background: rgba(218,119,86,0.04); }
+
+  /* Conversations page */
+  .convo-list { display: flex; flex-direction: column; gap: 8px; }
+  .convo-item {
+    padding: 16px 20px;
+    background: #fff;
+    border-radius: 12px;
+    border: 1px solid #EDE8E3;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .convo-item:hover { border-color: #D4CBC2; box-shadow: 0 2px 8px rgba(0,0,0,0.04); }
+  .convo-header { display: flex; justify-content: space-between; margin-bottom: 6px; }
+  .convo-title { font-size: 13px; font-weight: 600; color: #2D2A24; }
+  .convo-time { font-size: 11px; color: #B8AFA6; }
+  .convo-preview { font-size: 12px; color: #8C8577; line-height: 1.4; }
+
+  /* Notifications page */
+  .notif-list { display: flex; flex-direction: column; gap: 10px; }
+  .notif-item {
+    padding: 18px 20px;
+    background: #fff;
+    border-radius: 12px;
+    border: 1px solid #EDE8E3;
+  }
+  .notif-item.unread { border-left: 3px solid #DA7756; }
+  .notif-header { display: flex; justify-content: space-between; margin-bottom: 8px; }
+  .notif-type {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    font-weight: 600;
+  }
+  .notif-type.insight { color: #8B6FC0; }
+  .notif-type.reminder { color: #C48232; }
+  .notif-type.pattern { color: #5B6CBF; }
+  .notif-time { font-size: 11px; color: #B8AFA6; }
+  .notif-body { font-size: 13px; color: #4A4639; line-height: 1.6; margin-bottom: 12px; }
+  .notif-feedback { display: flex; gap: 8px; }
+
+  /* Prompts page */
+  .prompt-card {
+    padding: 20px;
+    background: #fff;
+    border-radius: 12px;
+    border: 1px solid #EDE8E3;
+    margin-bottom: 12px;
+  }
+  .prompt-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .prompt-title { font-size: 14px; font-weight: 600; color: #2D2A24; }
+  .prompt-body {
+    font-size: 12px;
+    color: #6B6157;
+    line-height: 1.6;
+    background: #FAF7F4;
+    padding: 12px 14px;
+    border-radius: 8px;
+    font-family: "SF Mono", "Fira Code", monospace;
+    border: 1px solid #EDE8E3;
+  }
+  .prompt-meta { font-size: 10px; color: #B8AFA6; margin-top: 8px; }
+  .prompt-meta.customized { color: #5BAA6A; }
+
+  /* Settings page */
+  .settings-group { margin-bottom: 32px; }
+  .settings-group-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: #2D2A24;
+    margin-bottom: 4px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #EDE8E3;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .setting-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 0;
+    border-bottom: 1px solid #F5F1ED;
+  }
+  .setting-row:last-child { border-bottom: none; }
+  .setting-label { font-size: 13px; color: #4A4639; }
+  .setting-desc { font-size: 11px; color: #B8AFA6; margin-top: 2px; }
+  .toggle {
+    width: 42px; height: 24px;
+    background: #D4CBC2;
+    border-radius: 12px;
+    position: relative;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .toggle.on { background: #DA7756; }
+  .toggle::after {
+    content: '';
+    width: 20px; height: 20px;
+    background: #fff;
+    border-radius: 50%;
+    position: absolute;
+    top: 2px; left: 2px;
+    transition: transform 0.2s;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+  }
+  .toggle.on::after { transform: translateX(18px); }
+  .setting-value {
+    font-size: 13px;
+    color: #6B6157;
+    background: #F5F1ED;
+    padding: 6px 14px;
+    border-radius: 8px;
+    min-width: 72px;
+    text-align: center;
+    font-weight: 500;
+  }
+  .setting-input {
+    background: #F5F1ED;
+    border: 1px solid #E8E2DC;
+    border-radius: 8px;
+    padding: 6px 14px;
+    color: #4A4639;
+    font-size: 13px;
+    width: 160px;
+    text-align: right;
+    font-family: inherit;
+    outline: none;
+  }
+  .setting-input:focus { border-color: #DA7756; }
+
+  /* Chat panel */
+  .chat-panel {
+    width: 350px;
+    background: #fff;
+    border-left: 1px solid #EDE8E3;
+    display: flex;
+    flex-direction: column;
+  }
+  .chat-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid #EDE8E3;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .chat-title { font-size: 14px; font-weight: 600; color: #2D2A24; }
+  .chat-messages {
+    flex: 1;
+    padding: 20px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    background: #FAF7F4;
+  }
+  .chat-msg {
+    max-width: 88%;
+    padding: 12px 16px;
+    border-radius: 16px;
+    font-size: 13px;
+    line-height: 1.55;
+  }
+  .chat-msg.echo {
+    background: #fff;
+    color: #4A4639;
+    align-self: flex-start;
+    border-bottom-left-radius: 4px;
+    border: 1px solid #EDE8E3;
+  }
+  .chat-msg.user {
+    background: #DA7756;
+    color: #fff;
+    align-self: flex-end;
+    border-bottom-right-radius: 4px;
+  }
+  .chat-sender {
+    font-size: 10px;
+    font-weight: 600;
+    margin-bottom: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .chat-msg.echo .chat-sender { color: #DA7756; }
+  .chat-msg.user .chat-sender { color: rgba(255,255,255,0.7); }
+  .chat-input-area {
+    padding: 14px 16px;
+    border-top: 1px solid #EDE8E3;
+    background: #fff;
+  }
+  .chat-input {
+    width: 100%;
+    background: #F5F1ED;
+    border: 1px solid #E8E2DC;
+    border-radius: 12px;
+    padding: 10px 14px;
+    color: #4A4639;
+    font-size: 13px;
+    font-family: inherit;
+    resize: none;
+    outline: none;
+  }
+  .chat-input::placeholder { color: #B8AFA6; }
+  .chat-input:focus { border-color: #DA7756; }
+
+  /* Floating bubble */
+  .bubble {
+    position: fixed;
+    bottom: 28px;
+    right: 28px;
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: #DA7756;
+    box-shadow: 0 4px 16px rgba(218,119,86,0.3);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.2s, box-shadow 0.2s;
+    z-index: 100;
+  }
+  .bubble:hover {
+    transform: scale(1.08);
+    box-shadow: 0 6px 24px rgba(218,119,86,0.45);
+  }
+  .bubble svg { width: 22px; height: 22px; }
+
+  /* Watermark */
+  .watermark {
+    position: fixed;
+    bottom: 6px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 10px;
+    color: #D4CBC2;
+    letter-spacing: 0.3px;
+    pointer-events: none;
+    background: rgba(250,247,244,0.9);
+    padding: 2px 12px;
+    border-radius: 4px;
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #E8E2DC; border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: #D4CBC2; }
+
+  /* IPC annotation */
+  .ipc-ref {
+    font-family: "SF Mono", "Fira Code", monospace;
+    font-size: 9px;
+    color: #B8AFA6;
+    background: #F5F1ED;
+    padding: 1px 5px;
+    border-radius: 3px;
+    margin-left: 6px;
+    vertical-align: middle;
+  }
+</style>
+</head>
+<body>
+
+<!-- Reconstruction banner -->
+<div class="recon-banner">
+  This is a UI reconstruction based on 78 IPC channels found in echoWindows.js. This is not the actual Echo interface.
+</div>
+
+<div class="titlebar">
+  <div class="traffic-lights">
+    <span class="tl-close"></span>
+    <span class="tl-min"></span>
+    <span class="tl-max"></span>
+  </div>
+  <div class="titlebar-center">
+    <!-- Claude sparkle logo -->
+    <svg class="titlebar-logo" viewBox="0 0 24 24" fill="none">
+      <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z" fill="#DA7756"/>
+    </svg>
+    <span class="titlebar-text">Claude Desktop</span>
+    <span class="titlebar-echo">Echo</span>
+  </div>
+</div>
+
+<div class="app">
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="sidebar-section">
+      <div class="sidebar-label">Monitor</div>
+      <div class="nav-item active" data-page="activity">
+        <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5">
+          <circle cx="10" cy="10" r="7"/>
+          <path d="M10 6v4l2.5 2.5"/>
+        </svg>
+        Activity
+      </div>
+      <div class="nav-item" data-page="knowledge">
+        <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M3 4h14M3 4v12a1 1 0 001 1h12a1 1 0 001-1V4M7 8h6M7 11h4"/>
+        </svg>
+        Knowledge
+      </div>
+      <div class="nav-item" data-page="goals">
+        <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5">
+          <circle cx="10" cy="10" r="7"/>
+          <circle cx="10" cy="10" r="4"/>
+          <circle cx="10" cy="10" r="1" fill="currentColor"/>
+        </svg>
+        Goals
+      </div>
+    </div>
+    <div class="sidebar-section">
+      <div class="sidebar-label">Communicate</div>
+      <div class="nav-item" data-page="conversations">
+        <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M4 4h12a1 1 0 011 1v8a1 1 0 01-1 1H8l-4 3v-3a1 1 0 01-1-1V5a1 1 0 011-1z"/>
+        </svg>
+        Conversations
+      </div>
+      <div class="nav-item" data-page="notifications">
+        <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M10 3a5 5 0 015 5v3l2 2H3l2-2V8a5 5 0 015-5zM8.5 15a1.5 1.5 0 003 0"/>
+        </svg>
+        Notifications
+        <span class="nav-badge">3</span>
+      </div>
+    </div>
+    <div class="sidebar-section">
+      <div class="sidebar-label">Configure</div>
+      <div class="nav-item" data-page="prompts">
+        <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M4 4l4 4M8 4L4 8M12 12l4 4M16 12l-4 4M2 10h16"/>
+        </svg>
+        Prompts
+      </div>
+      <div class="nav-item" data-page="settings">
+        <svg class="nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5">
+          <circle cx="10" cy="10" r="3"/>
+          <path d="M10 2v2M10 16v2M3.5 5l1.5 1M15 14l1.5 1M2 10h2M16 10h2M3.5 15l1.5-1M15 6l1.5-1"/>
+        </svg>
+        Settings
+      </div>
+    </div>
+    <div class="sidebar-bottom">
+      <div class="capture-status">
+        <div class="status-dot"></div>
+        Capturing every 30s
+      </div>
+    </div>
+  </div>
+
+  <!-- Main content -->
+  <div class="main">
+
+    <!-- Activity -->
+    <div class="page active" id="page-activity">
+      <div class="page-header">
+        <div class="page-title">Activity <span class="ipc-ref">getActivityForDate</span></div>
+        <div class="page-subtitle">Screen captures and detected activity, indexed by time</div>
+      </div>
+      <div class="date-selector">
+        <div class="date-pill">Feb 23</div>
+        <div class="date-pill">Feb 24</div>
+        <div class="date-pill active">Feb 25</div>
+      </div>
+      <div class="timeline">
+        <div class="timeline-item">
+          <div class="timeline-time">09:14</div>
+          <div class="timeline-capture">capture</div>
+          <div class="timeline-content">
+            <div class="timeline-app"><span class="app-tag tag-code">VS Code</span> Editing server.ts</div>
+            <div class="timeline-detail">Modified authentication middleware. Added JWT token validation for /api/users endpoint. 3 files changed.</div>
+          </div>
+        </div>
+        <div class="timeline-item">
+          <div class="timeline-time">09:31</div>
+          <div class="timeline-capture">capture</div>
+          <div class="timeline-content">
+            <div class="timeline-app"><span class="app-tag tag-slack">Slack</span> #engineering</div>
+            <div class="timeline-detail">Discussion about deployment timeline. You mentioned Friday target for auth changes.</div>
+          </div>
+        </div>
+        <div class="timeline-item">
+          <div class="timeline-time">09:47</div>
+          <div class="timeline-capture">capture</div>
+          <div class="timeline-content">
+            <div class="timeline-app"><span class="app-tag tag-browser">Chrome</span> AWS Console</div>
+            <div class="timeline-detail">Reviewing CloudWatch metrics for production API. Checked error rates and latency dashboards.</div>
+          </div>
+        </div>
+        <div class="timeline-item">
+          <div class="timeline-time">10:02</div>
+          <div class="timeline-capture">capture</div>
+          <div class="timeline-content">
+            <div class="timeline-app"><span class="app-tag tag-email">Mail</span> Re: Q1 roadmap review</div>
+            <div class="timeline-detail">Reading roadmap email from product. Key dates: March 15 beta, April 1 GA.</div>
+          </div>
+        </div>
+        <div class="timeline-item">
+          <div class="timeline-time">10:18</div>
+          <div class="timeline-capture">capture</div>
+          <div class="timeline-content">
+            <div class="timeline-app"><span class="app-tag tag-terminal">Terminal</span> Running test suite</div>
+            <div class="timeline-detail">Added integration tests for auth middleware. 12 test cases covering token expiry, invalid signatures, missing headers.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Knowledge -->
+    <div class="page" id="page-knowledge">
+      <div class="page-header">
+        <div class="page-title">Knowledge <span class="ipc-ref">getKnowledge</span></div>
+        <div class="page-subtitle">What Echo has learned from observing your work</div>
+      </div>
+      <div class="knowledge-grid">
+        <div class="knowledge-card">
+          <div class="knowledge-category">Projects</div>
+          <div class="knowledge-entry">
+            <span class="delete-btn">remove</span>
+            Working on authentication overhaul for the main API. Using JWT with RS256 signing. Target deployment: Friday.
+            <div class="knowledge-meta">Updated 2h ago from VS Code, Slack</div>
+          </div>
+          <div class="knowledge-entry">
+            AWS infrastructure managed through CDK. Production region is us-east-1, staging in eu-west-1.
+            <div class="knowledge-meta">Updated 1d ago from Chrome</div>
+          </div>
+        </div>
+        <div class="knowledge-card">
+          <div class="knowledge-category">People</div>
+          <div class="knowledge-entry">
+            <span class="delete-btn">remove</span>
+            Sarah (product) owns Q1 roadmap. Key contact for timeline decisions. Prefers Slack DMs over email.
+            <div class="knowledge-meta">Updated 3h ago from Slack, Mail</div>
+          </div>
+          <div class="knowledge-entry">
+            Alex (backend) is reviewing your auth PRs. Usually responds within 2 hours.
+            <div class="knowledge-meta">Updated 5h ago from GitHub, Slack</div>
+          </div>
+        </div>
+        <div class="knowledge-card">
+          <div class="knowledge-category">Patterns</div>
+          <div class="knowledge-entry">
+            <span class="delete-btn">remove</span>
+            Most productive coding happens between 9:00-11:30 AM. After lunch, context-switching increases.
+            <div class="knowledge-meta">Detected over 14 days</div>
+          </div>
+          <div class="knowledge-entry">
+            Slack messages spike between 2-4 PM. Average response time: 4 minutes.
+            <div class="knowledge-meta">Detected over 14 days</div>
+          </div>
+        </div>
+        <div class="knowledge-card">
+          <div class="knowledge-category">Credentials</div>
+          <div class="knowledge-entry" style="color:#B8AFA6; font-style: italic;">
+            Echo does not store passwords, tokens, or credentials detected on screen. Sensitive content is excluded from the knowledge base.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Goals -->
+    <div class="page" id="page-goals">
+      <div class="page-header">
+        <div class="page-title">Behavioral Goals <span class="ipc-ref">getBehavioralGoals</span></div>
+        <div class="page-subtitle">Track habits and intentions. Echo monitors your screen activity against these goals.</div>
+      </div>
+      <div class="goals-list">
+        <div class="goal-card">
+          <div class="goal-progress" style="background: #EEFBF0; color: #4A9D5B;">72%</div>
+          <div class="goal-info">
+            <div class="goal-title">Limit email to 30 minutes per day</div>
+            <div class="goal-detail">Today: 22 min so far. Weekly average: 34 min (improving).</div>
+            <div class="goal-bar"><div class="goal-bar-fill" style="width:72%; background: #5BAA6A;"></div></div>
+          </div>
+          <div class="goal-actions">
+            <button class="btn">Edit</button>
+            <button class="btn">Pause</button>
+          </div>
+        </div>
+        <div class="goal-card">
+          <div class="goal-progress" style="background: #FFF7ED; color: #C48232;">45%</div>
+          <div class="goal-info">
+            <div class="goal-title">Deep work blocks of 2+ hours without context switching</div>
+            <div class="goal-detail">Today: 1 block (9:14-10:02). Interrupted by Slack at 9:31.</div>
+            <div class="goal-bar"><div class="goal-bar-fill" style="width:45%; background: #C48232;"></div></div>
+          </div>
+          <div class="goal-actions">
+            <button class="btn">Edit</button>
+            <button class="btn">Pause</button>
+          </div>
+        </div>
+        <div class="goal-card">
+          <div class="goal-progress" style="background: #FEF0ED; color: #DA7756;">18%</div>
+          <div class="goal-info">
+            <div class="goal-title">Spend less time on social media during work hours</div>
+            <div class="goal-detail">Today: 38 min across Twitter and Reddit. Target: under 15 min.</div>
+            <div class="goal-bar"><div class="goal-bar-fill" style="width:18%; background: #DA7756;"></div></div>
+          </div>
+          <div class="goal-actions">
+            <button class="btn">Edit</button>
+            <button class="btn">Pause</button>
+          </div>
+        </div>
+        <div class="add-goal-btn">+ Add behavioral goal</div>
+      </div>
+    </div>
+
+    <!-- Conversations -->
+    <div class="page" id="page-conversations">
+      <div class="page-header">
+        <div class="page-title">Conversations <span class="ipc-ref">getConversationsForDate</span></div>
+        <div class="page-subtitle">Past conversations with Echo about your activity</div>
+      </div>
+      <div class="date-selector">
+        <div class="date-pill">This week</div>
+        <div class="date-pill active">All</div>
+      </div>
+      <div class="convo-list">
+        <div class="convo-item">
+          <div class="convo-header">
+            <div class="convo-title">Auth implementation strategy</div>
+            <div class="convo-time">Today, 9:45 AM</div>
+          </div>
+          <div class="convo-preview">You asked Echo about JWT vs session-based auth trade-offs based on your current codebase patterns...</div>
+        </div>
+        <div class="convo-item">
+          <div class="convo-header">
+            <div class="convo-title">Why am I slower this week?</div>
+            <div class="convo-time">Yesterday, 4:12 PM</div>
+          </div>
+          <div class="convo-preview">Echo identified 40% more context-switching than your average. Slack notifications up 2x due to incident channel...</div>
+        </div>
+        <div class="convo-item">
+          <div class="convo-header">
+            <div class="convo-title">Summarize what I worked on Monday</div>
+            <div class="convo-time">Feb 24, 5:30 PM</div>
+          </div>
+          <div class="convo-preview">Monday was split between infrastructure (3h CloudWatch, CDK) and code review (2h, 4 PRs merged)...</div>
+        </div>
+        <div class="convo-item">
+          <div class="convo-header">
+            <div class="convo-title">Meeting prep: Q1 roadmap</div>
+            <div class="convo-time">Feb 23, 8:55 AM</div>
+          </div>
+          <div class="convo-preview">Echo compiled all roadmap-related emails, Slack threads, and Jira tickets from the past two weeks...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Notifications -->
+    <div class="page" id="page-notifications">
+      <div class="page-header">
+        <div class="page-title">Notifications <span class="ipc-ref">getNotificationsForDate</span></div>
+        <div class="page-subtitle">Proactive insights Echo generated based on detected patterns</div>
+      </div>
+      <div class="notif-list">
+        <div class="notif-item unread">
+          <div class="notif-header">
+            <span class="notif-type insight">Insight</span>
+            <span class="notif-time">12 min ago</span>
+          </div>
+          <div class="notif-body">You mentioned a Friday deployment target to Sarah in Slack, but your test coverage for the auth module is at 64%. Last time you deployed with similar coverage, you had a production incident on March 3.</div>
+          <div class="notif-feedback">
+            <button class="btn">Helpful</button>
+            <button class="btn">Not helpful</button>
+            <button class="btn">Dismiss</button>
+          </div>
+        </div>
+        <div class="notif-item unread">
+          <div class="notif-header">
+            <span class="notif-type pattern">Pattern</span>
+            <span class="notif-time">1h ago</span>
+          </div>
+          <div class="notif-body">You have been on Slack for 25 minutes since your last code edit. Your deep work goal tracks blocks of uninterrupted coding. Consider closing Slack to start a focused block.</div>
+          <div class="notif-feedback">
+            <button class="btn">Helpful</button>
+            <button class="btn">Not helpful</button>
+            <button class="btn">Dismiss</button>
+          </div>
+        </div>
+        <div class="notif-item">
+          <div class="notif-header">
+            <span class="notif-type reminder">Reminder</span>
+            <span class="notif-time">3h ago</span>
+          </div>
+          <div class="notif-body">Alex left comments on your PR #247 two hours ago. Based on your usual response time, you typically reply within 30 minutes.</div>
+          <div class="notif-feedback">
+            <button class="btn">Helpful</button>
+            <button class="btn">Not helpful</button>
+            <button class="btn">Dismiss</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Prompts -->
+    <div class="page" id="page-prompts">
+      <div class="page-header">
+        <div class="page-title">Prompts <span class="ipc-ref">getAllPrompts</span></div>
+        <div class="page-subtitle">Customize how Echo interprets and responds to what it sees</div>
+      </div>
+      <div class="prompt-card">
+        <div class="prompt-header">
+          <div class="prompt-title">Activity Summarization</div>
+          <div style="display: flex; gap: 6px;">
+            <button class="btn">Edit</button>
+            <button class="btn">Reset</button>
+          </div>
+        </div>
+        <div class="prompt-body">Summarize the user's screen activity for the given time period. Focus on what applications were used, what tasks were being worked on, and notable context switches. Be concise.</div>
+        <div class="prompt-meta">Default prompt</div>
+      </div>
+      <div class="prompt-card">
+        <div class="prompt-header">
+          <div class="prompt-title">Knowledge Extraction</div>
+          <div style="display: flex; gap: 6px;">
+            <button class="btn">Edit</button>
+            <button class="btn">Reset</button>
+          </div>
+        </div>
+        <div class="prompt-body">Extract durable facts from screen captures: project names, people, deadlines, technical decisions, recurring tools. Do not extract passwords, tokens, or sensitive credentials.</div>
+        <div class="prompt-meta customized">Customized</div>
+      </div>
+      <div class="prompt-card">
+        <div class="prompt-header">
+          <div class="prompt-title">Proactive Notification</div>
+          <div style="display: flex; gap: 6px;">
+            <button class="btn">Edit</button>
+            <button class="btn">Reset</button>
+          </div>
+        </div>
+        <div class="prompt-body">Generate a notification only when you detect something the user would genuinely want to know. Avoid nagging. Prioritize: forgotten commitments, contradictory statements, and behavioral goal violations.</div>
+        <div class="prompt-meta">Default prompt</div>
+      </div>
+    </div>
+
+    <!-- Settings -->
+    <div class="page" id="page-settings">
+      <div class="page-header">
+        <div class="page-title">Settings</div>
+        <div class="page-subtitle">Configure capture behavior, privacy controls, and display preferences</div>
+      </div>
+
+      <div class="settings-group">
+        <div class="settings-group-title">Capture</div>
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">Capture interval <span class="ipc-ref">echo-capture-interval-get</span></div>
+            <div class="setting-desc">How often Echo captures your screen</div>
+          </div>
+          <div class="setting-value">30 sec</div>
+        </div>
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">Batch size <span class="ipc-ref">echo-batch-size-get</span></div>
+            <div class="setting-desc">Captures processed per analysis batch</div>
+          </div>
+          <div class="setting-value">10</div>
+        </div>
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">Proactive notifications <span class="ipc-ref">echo-proactive-notifications-get</span></div>
+            <div class="setting-desc">Echo generates insights based on activity patterns</div>
+          </div>
+          <div class="toggle on" onclick="this.classList.toggle('on')"></div>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <div class="settings-group-title">Privacy</div>
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">Quiet hours <span class="ipc-ref">echo-quiet-hours-enabled-get</span></div>
+            <div class="setting-desc">Pause all capture during these hours</div>
+          </div>
+          <div class="toggle on" onclick="this.classList.toggle('on')"></div>
+        </div>
+        <div class="setting-row">
+          <div><div class="setting-label">Start time</div></div>
+          <div class="setting-value">18:00</div>
+        </div>
+        <div class="setting-row">
+          <div><div class="setting-label">End time</div></div>
+          <div class="setting-value">09:00</div>
+        </div>
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">Weekend mode <span class="ipc-ref">echo-weekend-mode-enabled-get</span></div>
+            <div class="setting-desc">Automatically pause capture on weekends</div>
+          </div>
+          <div class="toggle on" onclick="this.classList.toggle('on')"></div>
+        </div>
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">Rate limit <span class="ipc-ref">echo-rate-limit-enabled-get</span></div>
+            <div class="setting-desc">Maximum API calls per hour</div>
+          </div>
+          <div class="toggle" onclick="this.classList.toggle('on')"></div>
+        </div>
+        <div class="setting-row">
+          <div><div class="setting-label">Limit per hour</div></div>
+          <div class="setting-value">60</div>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <div class="settings-group-title">Display</div>
+        <div class="setting-row">
+          <div><div class="setting-label">Auto-start on login <span class="ipc-ref">echo-dashboard-get-auto-start</span></div></div>
+          <div class="toggle on" onclick="this.classList.toggle('on')"></div>
+        </div>
+        <div class="setting-row">
+          <div><div class="setting-label">Menu bar icon <span class="ipc-ref">echo-menubar-enabled-get</span></div></div>
+          <div class="toggle on" onclick="this.classList.toggle('on')"></div>
+        </div>
+        <div class="setting-row">
+          <div><div class="setting-label">Floating bubble <span class="ipc-ref">echo-bubble-enabled-get</span></div></div>
+          <div class="toggle on" onclick="this.classList.toggle('on')"></div>
+        </div>
+        <div class="setting-row">
+          <div><div class="setting-label">Toggle shortcut <span class="ipc-ref">echo-toggle-shortcut-get</span></div></div>
+          <input class="setting-input" value="Cmd+Shift+E" readonly>
+        </div>
+        <div class="setting-row">
+          <div><div class="setting-label">Display mode <span class="ipc-ref">echo-display-mode-get</span></div></div>
+          <div class="setting-value">Auto</div>
+        </div>
+      </div>
+
+      <div class="settings-group">
+        <div class="settings-group-title" style="color: #DA7756; border-color: rgba(218,119,86,0.2);">Danger Zone</div>
+        <div class="setting-row">
+          <div>
+            <div class="setting-label" style="color: #DA7756;">Disable Echo <span class="ipc-ref">echo-dashboard-disable-echo</span></div>
+            <div class="setting-desc">Stop all monitoring and remove Echo from Claude Desktop</div>
+          </div>
+          <button class="btn" style="color: #DA7756; border: 1px solid rgba(218,119,86,0.3); background: rgba(218,119,86,0.06);">Disable</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Chat panel -->
+  <div class="chat-panel">
+    <div class="chat-header">
+      <div class="chat-title">Talk to Echo</div>
+      <button class="btn btn-primary" style="font-size: 12px;">New</button>
+    </div>
+    <div class="chat-messages">
+      <div class="chat-msg echo">
+        <div class="chat-sender">Echo</div>
+        Good morning. You have been in VS Code since 9:14, mostly working on the auth middleware. You mentioned a Friday deployment target in Slack. Want me to check your test coverage before you go further?
+      </div>
+      <div class="chat-msg user">
+        <div class="chat-sender">You</div>
+        Yeah, what does coverage look like for the auth module?
+      </div>
+      <div class="chat-msg echo">
+        <div class="chat-sender">Echo</div>
+        Based on what I have seen in your terminal and test runner output, the auth module is at 64% coverage. The token expiry edge cases and the refresh flow are not tested yet. Those were the areas that caused the incident on March 3.
+      </div>
+      <div class="chat-msg user">
+        <div class="chat-sender">You</div>
+        Good catch. I will write those before deploying.
+      </div>
+      <div class="chat-msg echo">
+        <div class="chat-sender">Echo</div>
+        Noted. I will check back before end of day to see if coverage has improved. Also, Alex left comments on PR #247 about two hours ago, if you want to address those while the context is fresh.
+      </div>
+    </div>
+    <div class="chat-input-area">
+      <textarea class="chat-input" rows="2" placeholder="Ask Echo about your activity..."></textarea>
+    </div>
+  </div>
+</div>
+
+<!-- Floating bubble -->
+<div class="bubble">
+  <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round">
+    <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5L12 2Z"/>
+  </svg>
+</div>
+
+<div class="watermark">UI reconstruction from echoWindows.js IPC channels / Claude Desktop v1.1.4088 / Not actual Anthropic UI</div>
+
+<script>
+  document.querySelectorAll('.nav-item').forEach(item => {
+    item.addEventListener('click', () => {
+      document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      item.classList.add('active');
+      const page = document.getElementById('page-' + item.dataset.page);
+      if (page) page.classList.add('active');
+    });
+  });
+</script>
+
+</body>
+</html>
